@@ -197,9 +197,9 @@ fun TvPlayerScreen(
             if (resumeSec > 5.0) {
                 exoPlayer.seekTo((resumeSec * 1000).toLong())
                 pokeOverlay("已從 ${savedEp?.formattedPosition ?: ""} 續播")
-            } else if (autoSkipEnabled && rule != null && rule.enabled && rule.introSeconds > 0) {
-                exoPlayer.seekTo((rule.introSeconds * 1000L))
-                pokeOverlay("已自動跳過片頭 ${rule.introSeconds} 秒")
+            } else if (autoSkipEnabled && rule != null && rule.isEnabled && rule.introSeconds > 0.0) {
+                exoPlayer.seekTo((rule.introSeconds * 1000.0).toLong())
+                pokeOverlay("已自動跳過片頭 ${rule.introSeconds.toInt()} 秒")
             }
         }
         exoPlayer.playWhenReady = true
@@ -242,9 +242,9 @@ fun TvPlayerScreen(
 
             if (request is TvPlayerRequest.Online && autoSkipEnabled && !hasSkippedOutro && durationMs > 30_000L) {
                 val rule = skipRules[request.video.title.trim().lowercase()]
-                if (rule != null && rule.enabled && rule.outroSeconds > 0 && currentIndex + 1 < totalCount) {
-                    val remainingSec = (durationMs - positionMs) / 1000L
-                    if (remainingSec in 1..rule.outroSeconds) {
+                if (rule != null && rule.isEnabled && rule.outroSeconds > 0.0 && currentIndex + 1 < totalCount) {
+                    val remainingSec = (durationMs - positionMs) / 1000.0
+                    if (remainingSec > 0.5 && remainingSec <= rule.outroSeconds) {
                         hasSkippedOutro = true
                         switchToIndex(currentIndex + 1, "已自動跳過片尾，切換下一集")
                     }
