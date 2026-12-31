@@ -211,6 +211,7 @@ private fun TvLibraryScreen(
 ) {
     val favorites by repository.favoriteVideos.collectAsState()
     val history by repository.historyItems.collectAsState()
+    var isDeleteHistoryMode by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -218,11 +219,26 @@ private fun TvLibraryScreen(
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text("繼續觀看（${history.size}）", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                if (isDeleteHistoryMode) {
+                    Text("按 OK 鍵刪除指定紀錄", fontSize = 13.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
+                }
                 Spacer(Modifier.weight(1f))
                 if (history.isNotEmpty()) {
-                    TvPillButton(text = "清除觀看紀錄", onClick = { repository.clearHistory() })
+                    TvPillButton(
+                        text = if (isDeleteHistoryMode) "完成" else "選擇刪除",
+                        selected = isDeleteHistoryMode,
+                        onClick = { isDeleteHistoryMode = !isDeleteHistoryMode }
+                    )
+                    TvPillButton(text = "清除全部", onClick = {
+                        isDeleteHistoryMode = false
+                        repository.clearHistory()
+                    })
                 }
             }
         }
@@ -237,8 +253,14 @@ private fun TvLibraryScreen(
                     row.forEach { item ->
                         TvPosterCard(
                             video = item.video,
-                            subtitleOverride = "${item.episodeTitle} · ${item.formattedPosition}",
-                            onClick = { onResumeHistory(item) },
+                            subtitleOverride = if (isDeleteHistoryMode) "✕ 按 OK 刪除此紀錄" else "${item.episodeTitle} · ${item.formattedPosition}",
+                            onClick = {
+                                if (isDeleteHistoryMode) {
+                                    repository.removeHistoryItem(item)
+                                } else {
+                                    onResumeHistory(item)
+                                }
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }

@@ -359,6 +359,54 @@ class AppRepository(context: Context) {
         return prog.positionSeconds
     }
 
+    fun recordOfflineProgress(
+        item: DownloadItem,
+        positionSeconds: Double,
+        durationSeconds: Double
+    ) {
+        if (!positionSeconds.isFinite() || positionSeconds < 1.0) return
+        val key = normKey(item.videoTitle)
+        val existingVideo = _historyItems.value.firstOrNull { normKey(it.video.title) == key }?.video
+            ?: _favoriteVideos.value.firstOrNull { normKey(it.title) == key }
+            ?: VideoItem(
+                vodID = item.videoID,
+                sourceID = "offline",
+                sourceName = item.sourceName.ifBlank { "離線片庫" },
+                title = item.videoTitle,
+                posterURL = item.posterURL,
+                playGroups = listOf(
+                    PlaySourceGroup(
+                        name = "離線下載",
+                        episodes = listOf(Episode(title = item.episodeTitle, url = item.streamURL, index = item.episodeIndex))
+                    )
+                )
+            )
+        val existingGroup = _historyItems.value.firstOrNull { normKey(it.video.title) == key }?.groupName
+            ?: existingVideo.preferredPlayGroup?.name
+            ?: "離線下載"
+        recordOnlineProgress(
+            video = existingVideo,
+            groupName = existingGroup,
+            episodeIndex = item.episodeIndex,
+            episodeTitle = item.episodeTitle,
+            positionSeconds = positionSeconds,
+            durationSeconds = durationSeconds
+        )
+    }
+
+    fun removeHistoryItem(item: WatchHistoryItem) {
+        val key = normKey(item.video.title)
+        val updatedItems = _historyItems.value.filterNot { it.id == item.id || normKey(it.video.title) == key }
+        val updatedRecords = _showRecords.value.toMutableMap().apply { remove(key) }
+        _historyItems.value = updatedItems
+        _showRecords.value = updatedRecords
+        prefs.edit()
+            .putString("history_items", json.encodeToString(updatedItems))
+            .putString("show_records", json.encodeToString(updatedRecords))
+            .apply()
+        cloudSync.scheduleHistoryPush()
+    }
+
     fun clearHistory() {
         _historyItems.value = emptyList()
         _showRecords.value = emptyMap()

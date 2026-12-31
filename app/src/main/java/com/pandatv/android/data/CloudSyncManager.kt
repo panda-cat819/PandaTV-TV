@@ -82,6 +82,23 @@ class CloudSyncManager(
 
     init {
         loadSession()
+        registerNetworkReconnectSync()
+    }
+
+    private fun registerNetworkReconnectSync() {
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    if (isSignedIn && prefs.getBoolean("pending_history_sync", false)) {
+                        scope.launch {
+                            delay(1500)
+                            syncAll(isInitialMerge = true)
+                        }
+                    }
+                }
+            })
+        }
     }
 
     suspend fun signUp(email: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
@@ -123,11 +140,12 @@ class CloudSyncManager(
         skipRulesPushJob?.cancel()
         _session.value = null
         _lastError.value = null
-        prefs.edit().remove("session_json").apply()
+        prefs.edit().remove("session_json").remove("pending_history_sync").apply()
     }
 
     fun scheduleHistoryPush() {
         if (!isSignedIn || isApplyingRemote) return
+        prefs.edit().putBoolean("pending_history_sync", true).apply()
         historyPushJob?.cancel()
         historyPushJob = scope.launch {
             delay(2500)
@@ -178,7 +196,10 @@ class CloudSyncManager(
 
             val now = System.currentTimeMillis()
             _lastSyncMillis.value = now
-            prefs.edit().putLong("last_sync_ms", now).apply()
+            prefs.edit()
+                .putLong("last_sync_ms", now)
+                .putBoolean("pending_history_sync", false)
+                .apply()
         } catch (e: Exception) {
             _lastError.value = e.message ?: "同步失敗"
         } finally {
@@ -193,9 +214,13 @@ class CloudSyncManager(
             pushHistory(uid, token)
             val now = System.currentTimeMillis()
             _lastSyncMillis.value = now
-            prefs.edit().putLong("last_sync_ms", now).apply()
+            prefs.edit()
+                .putLong("last_sync_ms", now)
+                .putBoolean("pending_history_sync", false)
+                .apply()
             _lastError.value = null
         } catch (e: Exception) {
+            prefs.edit().putBoolean("pending_history_sync", true).apply()
             _lastError.value = e.message ?: "歷史同步失敗"
         }
     }
