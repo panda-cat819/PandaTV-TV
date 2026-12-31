@@ -36,7 +36,7 @@ data class CloudAuthSession(
 )
 
 class CloudSyncManager(
-    context: Context,
+    private val context: Context,
     private val repository: AppRepository
 ) {
     private val projectId = "horizontal-symbol-04flp"
